@@ -489,7 +489,7 @@ export default function Settings() {
         </DialogActions>
       </Dialog>
 
-      <Snackbar open={alert.open} autoHideDuration={4000} onClose={handleCloseAlert} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+      <Snackbar open={alert.open} autoHideDuration={4000} onClose={handleCloseAlert} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} sx={{ right: { xs: 88, sm: 100 } }}>
         <Alert onClose={handleCloseAlert} severity={alert.severity} variant="filled" sx={{ width: '100%' }}>
           {alert.message}
         </Alert>
