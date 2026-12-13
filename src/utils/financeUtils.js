@@ -280,7 +280,7 @@ export function summarizeFinances(state, date = new Date()) {
   const monthMovements = getMovementsExcludingAutomaticDuplicates(movements.filter((movement) => isBetween(movement.date, monthStart, monthEnd)), fixedExpenses, monthStart, monthEnd);
   const weeklyExpenses = weekMovements.filter((movement) => movement.type === 'Gasto' && !movement.excludeFromWeeklyBudget).reduce((sum, movement) => sum + Number(movement.amount), 0);
   const monthlyManualExpenses = monthMovements.filter((movement) => movement.type === 'Gasto').reduce((sum, movement) => sum + Number(movement.amount), 0);
-  const monthlyAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, date);
+  const monthlyAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, date, { excludeSavings: true });
   const monthlyExpenses = monthlyManualExpenses + monthlyAutomaticExpenses;
   const monthlyIncome = monthMovements.filter((movement) => movement.type === 'Ingreso').reduce((sum, movement) => sum + Number(movement.amount), 0);
   const automaticExpenses = getAutomaticFixedExpenses(fixedExpenses, date);
@@ -292,8 +292,7 @@ export function summarizeFinances(state, date = new Date()) {
   const dailyReturns = investmentsWithReturns.reduce((sum, investment) => sum + investment.dailyReturn, 0);
   const monthlyReturns = getProratedInvestmentReturnsForMonth(investments, date, date);
   const shouldAdjustNetWorthForSync = !settings.lastNetWorthSyncDate;
-  const automaticExpensesForNetWorth = getMonthlyAutomaticFixedExpenses(fixedExpenses, date, { excludeSavings: true });
-  const netWorthBase = Number(settings.currentNetWorth || 0) - (shouldAdjustNetWorthForSync ? automaticExpensesForNetWorth : 0);
+  const netWorthBase = Number(settings.currentNetWorth || 0) - (shouldAdjustNetWorthForSync ? monthlyAutomaticExpenses : 0);
   const hasRecordedMonthActivity = monthMovements.some((movement) => movement.type === 'Ingreso' || movement.type === 'Gasto');
   const savingsThisMonth = hasRecordedMonthActivity ? monthlyIncome + monthlyReturns - monthlyExpenses : 0;
   const netWorth = netWorthBase + monthlyReturns;
@@ -405,8 +404,8 @@ function getTrendInsights(state, date) {
   const previousMonthExpenses = previousMonthMovements.filter((movement) => movement.type === 'Gasto').reduce((sum, movement) => sum + Number(movement.amount), 0);
   const currentMonthIncome = currentMonthMovements.filter((movement) => movement.type === 'Ingreso').reduce((sum, movement) => sum + Number(movement.amount), 0);
   const previousMonthIncome = previousMonthMovements.filter((movement) => movement.type === 'Ingreso').reduce((sum, movement) => sum + Number(movement.amount), 0);
-  const currentMonthAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, date);
-  const previousMonthAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, previousMonth.start);
+  const currentMonthAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, date, { excludeSavings: true });
+  const previousMonthAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, previousMonth.start, { excludeSavings: true });
   const currentMonthReturns = getProratedInvestmentReturnsForMonth(investments, date, date);
   const previousMonthReturns = getProratedInvestmentReturnsForMonth(investments, previousMonth.start, endOfMonth(previousMonth.start));
   const currentMonthSavings = currentMonthIncome - currentMonthExpenses - currentMonthAutomaticExpenses + currentMonthReturns;
@@ -499,7 +498,7 @@ function getSavingsTrend(movements, fixedExpenses, investments, selectedDate) {
       };
     }
 
-    const monthlyAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, activeDate);
+    const monthlyAutomaticExpenses = getMonthlyAutomaticFixedExpenses(fixedExpenses, activeDate, { excludeSavings: true });
     const monthMovements = getMovementsExcludingAutomaticDuplicates(
       movements.filter((movement) => isBetween(movement.date, start, end)),
       fixedExpenses,

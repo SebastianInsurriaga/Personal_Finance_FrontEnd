@@ -18,52 +18,30 @@ test('counts weekly automatic expenses by the weeks that have actually occurred 
   assert.equal(result, 1000);
 });
 
-test('excludes weekly savings from net-worth deductions while keeping them in automatic expense totals', () => {
-  const fixedExpenses = [
-    { id: 'weekly-expense', active: true, automatic: true, type: 'Semanal', amount: 100 },
-    { id: 'weekly-savings', active: true, automatic: true, type: 'Semanal', amount: 200, isSavings: true },
-  ];
+test('automatic fixed savings reduce weekly availability but not monthly savings or net worth', () => {
+  const state = {
+    settings: { weeklyBudget: 1000, monthlySavingsGoal: 0, currentNetWorth: 10000 },
+    fixedExpenses: [
+      { id: 'weekly-expense', active: true, automatic: true, type: 'Semanal', amount: 100 },
+      { id: 'weekly-savings', active: true, automatic: true, type: 'Semanal', amount: 200, isSavings: true },
+    ],
+    movements: [
+      { id: 'income', type: 'Ingreso', amount: 1000, date: '2026-07-11', concept: 'Pago', category: 'Nomina' },
+    ],
+    goals: [],
+    investments: [],
+  };
 
   const date = new Date('2026-07-11');
+  const summary = summarizeFinances(state, date);
 
-  assert.equal(getMonthlyAutomaticFixedExpenses(fixedExpenses, date), 300);
-  assert.equal(getMonthlyAutomaticFixedExpenses(fixedExpenses, date, { excludeSavings: true }), 100);
-});
-
-test('does not subtract automatic weekly savings from net worth before the first sync', () => {
-  const state = {
-    settings: { weeklyBudget: 5000, monthlySavingsGoal: 8000, currentNetWorth: 10000 },
-    fixedExpenses: [
-      { id: 'weekly-expense', active: true, automatic: true, type: 'Semanal', amount: 100 },
-      { id: 'weekly-savings', active: true, automatic: true, type: 'Semanal', amount: 200, isSavings: true },
-    ],
-    movements: [],
-    goals: [],
-    investments: [],
-  };
-
-  const summary = summarizeFinances(state, new Date('2026-07-11'));
-
-  assert.equal(summary.monthlyExpenses, 300);
-  assert.equal(summary.netWorth, 9900);
-});
-
-test('keeps the weekly budget unchanged while weekly savings reduce the available amount', () => {
-  const state = {
-    settings: { weeklyBudget: 1000, monthlySavingsGoal: 0, currentNetWorth: 10000, lastNetWorthSyncDate: '2026-07-11' },
-    fixedExpenses: [
-      { id: 'weekly-expense', active: true, automatic: true, type: 'Semanal', amount: 100 },
-      { id: 'weekly-savings', active: true, automatic: true, type: 'Semanal', amount: 200, isSavings: true },
-    ],
-    movements: [],
-    goals: [],
-    investments: [],
-  };
-
-  const summary = summarizeFinances(state, new Date('2026-07-11'));
-
-  assert.equal(summary.weeklyBudget, 1000);
+  assert.equal(getMonthlyAutomaticFixedExpenses(state.fixedExpenses, date), 300);
+  assert.equal(getMonthlyAutomaticFixedExpenses(state.fixedExpenses, date, { excludeSavings: true }), 100);
   assert.equal(summary.weeklyAvailable, 700);
+  assert.equal(summary.monthlyExpenses, 100);
+  assert.equal(summary.savingsThisMonth, 900);
+  assert.equal(summary.savingsTrend.at(-1).ahorro, 900);
+  assert.equal(summary.netWorth, 9900);
 });
 
 test('does not count monthly fixed expenses before their due day', () => {
