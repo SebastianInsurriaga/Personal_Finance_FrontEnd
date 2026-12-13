@@ -66,7 +66,7 @@ export function isFixedExpenseActiveOnDate(expense, date = new Date()) {
   return true;
 }
 
-export function getMonthlyAutomaticFixedExpenses(fixedExpenses, date = new Date()) {
+export function getMonthlyAutomaticFixedExpenses(fixedExpenses, date = new Date(), { excludeSavings = false } = {}) {
   const month = date.getMonth();
   const year = date.getFullYear();
   const monthStart = startOfMonth(date);
@@ -75,6 +75,7 @@ export function getMonthlyAutomaticFixedExpenses(fixedExpenses, date = new Date(
 
   return fixedExpenses.reduce((sum, expense) => {
     if (!isFixedExpenseActiveOnDate(expense, selectedDate) || !expense.automatic) return sum;
+    if (excludeSavings && expense.isSavings) return sum;
     const amount = Number(expense.amount || 0);
 
     if (expense.type === 'Semanal') {
@@ -291,7 +292,8 @@ export function summarizeFinances(state, date = new Date()) {
   const dailyReturns = investmentsWithReturns.reduce((sum, investment) => sum + investment.dailyReturn, 0);
   const monthlyReturns = getProratedInvestmentReturnsForMonth(investments, date, date);
   const shouldAdjustNetWorthForSync = !settings.lastNetWorthSyncDate;
-  const netWorthBase = Number(settings.currentNetWorth || 0) - (shouldAdjustNetWorthForSync ? monthlyAutomaticExpenses : 0);
+  const automaticExpensesForNetWorth = getMonthlyAutomaticFixedExpenses(fixedExpenses, date, { excludeSavings: true });
+  const netWorthBase = Number(settings.currentNetWorth || 0) - (shouldAdjustNetWorthForSync ? automaticExpensesForNetWorth : 0);
   const hasRecordedMonthActivity = monthMovements.some((movement) => movement.type === 'Ingreso' || movement.type === 'Gasto');
   const savingsThisMonth = hasRecordedMonthActivity ? monthlyIncome + monthlyReturns - monthlyExpenses : 0;
   const netWorth = netWorthBase + monthlyReturns;

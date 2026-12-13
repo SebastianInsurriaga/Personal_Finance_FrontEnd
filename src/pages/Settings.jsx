@@ -35,7 +35,7 @@ import { generateAnnualFinancialReport } from '../services/annualPdfReportServic
 
 const emptyGoal = { name: '', targetAmount: '', currentAmount: '', color: goalColors[0], status: 'activa' };
 const emptyInvestment = { name: '', capital: '', annualRate: '' };
-const emptyExpense = { name: '', type: 'Semanal', amount: '', dayOfMonth: '', dueDate: '', startDate: '', duration: '', temporary: false, automatic: true, active: true };
+const emptyExpense = { name: '', type: 'Semanal', amount: '', dayOfMonth: '', dueDate: '', startDate: '', duration: '', temporary: false, automatic: true, active: true, isSavings: false };
 
 export default function Settings() {
   const { state, dispatch } = useFinance();
@@ -149,7 +149,7 @@ export default function Settings() {
 
   const openExpenseEditor = (item) => {
     setEditingExpense(item);
-    setExpenseEditForm({ ...item, temporary: item.type === 'Única' ? false : item.temporary });
+    setExpenseEditForm({ ...item, temporary: item.type === 'Única' ? false : item.temporary, isSavings: Boolean(item.isSavings) });
     setExpenseDialogOpen(true);
   };
 
@@ -398,25 +398,27 @@ export default function Settings() {
           <Typography variant="h6" sx={{ mb: 2 }}>Gastos fijos</Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.2fr 1fr 1fr 1fr 1fr 1fr auto auto' }, gap: 2, mb: 3, alignItems: 'center' }}>
             <TextField label="Nombre" value={expense.name} onChange={(event) => setExpense({ ...expense, name: event.target.value })} />
-            <FormControl><InputLabel>Tipo</InputLabel><Select label="Tipo" value={expense.type} onChange={(event) => setExpense({ ...expense, type: event.target.value, temporary: event.target.value === 'Única' ? false : expense.temporary })}><MenuItem value="Semanal">Semanal</MenuItem><MenuItem value="Mensual">Mensual</MenuItem><MenuItem value="Única">Única</MenuItem></Select></FormControl>
+            <FormControl><InputLabel>Tipo</InputLabel><Select label="Tipo" value={expense.type} onChange={(event) => setExpense({ ...expense, type: event.target.value, temporary: event.target.value === 'Única' ? false : expense.temporary, isSavings: event.target.value === 'Semanal' && expense.isSavings })}><MenuItem value="Semanal">Semanal</MenuItem><MenuItem value="Mensual">Mensual</MenuItem><MenuItem value="Única">Única</MenuItem></Select></FormControl>
             <MoneyField label="Monto" value={expense.amount} onChange={(amount) => setExpense({ ...expense, amount })} />
             <TextField type="number" label="Día del mes" disabled={expense.type === 'Semanal' || expense.type === 'Única'} value={expense.dayOfMonth} onChange={(event) => setExpense({ ...expense, dayOfMonth: event.target.value })} />
             <TextField type="date" label="Fecha de vencimiento" disabled={expense.type !== 'Única'} value={expense.dueDate || ''} onChange={(event) => setExpense({ ...expense, dueDate: event.target.value })} InputLabelProps={{ shrink: true }} />
             <ToggleLabel label="Temporal" disabled={expense.type === 'Única'} checked={expense.temporary} onChange={(temporary) => setExpense({ ...expense, temporary, startDate: temporary ? (expense.startDate || todayKey()) : '', duration: temporary ? expense.duration : '', expiresAt: temporary ? expense.expiresAt : '' })} />
             {expense.temporary ? <TextField type="date" label="Inicia" value={expense.startDate} onChange={(event) => setExpense({ ...expense, startDate: event.target.value })} InputLabelProps={{ shrink: true }} /> : null}
             {expense.temporary ? <TextField type="number" label={`Duración (${expense.type === 'Mensual' ? 'meses' : 'semanas'})`} value={expense.duration} onChange={(event) => setExpense({ ...expense, duration: event.target.value })} inputProps={{ min: 1, step: 1 }} /> : null}
+            {expense.type === 'Semanal' ? <ToggleLabel label="Es ahorro" checked={expense.isSavings} onChange={(isSavings) => setExpense({ ...expense, isSavings })} /> : null}
             <ToggleLabel label="Automático" checked={expense.automatic} onChange={(automatic) => setExpense({ ...expense, automatic })} />
             <ToggleLabel label="Activo" checked={expense.active} onChange={(active) => setExpense({ ...expense, active })} />
             <Button variant="contained" startIcon={<AddIcon />} onClick={addExpense}>Agregar</Button>
           </Box>
           <Stack spacing={1.5}>
             {state.fixedExpenses.map((item) => (
-              <Box key={item.id} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(220px, 1fr) repeat(6, max-content) max-content' }, gap: 2, alignItems: 'center', p: 2, borderRadius: 2, bgcolor: 'action.hover', overflowX: 'auto' }}>
+              <Box key={item.id} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(220px, 1fr) repeat(7, max-content) max-content' }, gap: 2, alignItems: 'center', p: 2, borderRadius: 2, bgcolor: 'action.hover', overflowX: 'auto' }}>
                 <Typography fontWeight={700}>{item.name}</Typography>
                 <Chip label={item.type} />
                 <Chip label={formatCurrency(item.amount)} />
                 <Chip label={item.type === 'Mensual' ? `Día ${item.dayOfMonth || '-'}` : item.type === 'Única' ? `Vence ${item.dueDate || '-'}` : 'Cada semana'} color="info" />
                 {item.expiresAt ? <Chip label={`Temporal hasta ${item.expiresAt}`} color="warning" /> : null}
+                {item.isSavings ? <Chip label="Ahorro" color="success" /> : null}
                 <Chip label={item.automatic ? 'Automático' : 'Manual'} color={item.automatic ? 'primary' : 'default'} />
                 <Chip label={item.active ? 'Activo' : 'Inactivo'} color={item.active ? 'success' : 'default'} />
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -469,13 +471,14 @@ export default function Settings() {
         <DialogContent>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.2fr 1fr 1fr 1fr 1fr 1fr auto' }, gap: 2, mt: 1, alignItems: 'center' }}>
             <TextField label="Nombre" value={expenseEditForm.name} onChange={(event) => setExpenseEditForm({ ...expenseEditForm, name: event.target.value })} />
-            <FormControl><InputLabel>Tipo</InputLabel><Select label="Tipo" value={expenseEditForm.type} onChange={(event) => setExpenseEditForm({ ...expenseEditForm, type: event.target.value, temporary: event.target.value === 'Única' ? false : expenseEditForm.temporary })}><MenuItem value="Semanal">Semanal</MenuItem><MenuItem value="Mensual">Mensual</MenuItem><MenuItem value="Única">Única</MenuItem></Select></FormControl>
+            <FormControl><InputLabel>Tipo</InputLabel><Select label="Tipo" value={expenseEditForm.type} onChange={(event) => setExpenseEditForm({ ...expenseEditForm, type: event.target.value, temporary: event.target.value === 'Única' ? false : expenseEditForm.temporary, isSavings: event.target.value === 'Semanal' && expenseEditForm.isSavings })}><MenuItem value="Semanal">Semanal</MenuItem><MenuItem value="Mensual">Mensual</MenuItem><MenuItem value="Única">Única</MenuItem></Select></FormControl>
             <MoneyField label="Monto" value={expenseEditForm.amount} onChange={(amount) => setExpenseEditForm({ ...expenseEditForm, amount })} />
             <TextField type="number" label="Día del mes" disabled={expenseEditForm.type === 'Semanal' || expenseEditForm.type === 'Única'} value={expenseEditForm.dayOfMonth} onChange={(event) => setExpenseEditForm({ ...expenseEditForm, dayOfMonth: event.target.value })} />
             <TextField type="date" label="Fecha de vencimiento" disabled={expenseEditForm.type !== 'Única'} value={expenseEditForm.dueDate || ''} onChange={(event) => setExpenseEditForm({ ...expenseEditForm, dueDate: event.target.value })} InputLabelProps={{ shrink: true }} />
             <ToggleLabel label="Temporal" disabled={expenseEditForm.type === 'Única'} checked={expenseEditForm.temporary} onChange={(temporary) => setExpenseEditForm({ ...expenseEditForm, temporary, startDate: temporary ? (expenseEditForm.startDate || todayKey()) : '', duration: temporary ? expenseEditForm.duration : '', expiresAt: temporary ? expenseEditForm.expiresAt : '' })} />
             {expenseEditForm.temporary ? <TextField type="date" label="Inicia" value={expenseEditForm.startDate || ''} onChange={(event) => setExpenseEditForm({ ...expenseEditForm, startDate: event.target.value })} InputLabelProps={{ shrink: true }} /> : null}
             {expenseEditForm.temporary ? <TextField type="number" label={`Duración (${expenseEditForm.type === 'Mensual' ? 'meses' : 'semanas'})`} value={expenseEditForm.duration || ''} onChange={(event) => setExpenseEditForm({ ...expenseEditForm, duration: event.target.value })} inputProps={{ min: 1, step: 1 }} /> : null}
+            {expenseEditForm.type === 'Semanal' ? <ToggleLabel label="Es ahorro" checked={expenseEditForm.isSavings} onChange={(isSavings) => setExpenseEditForm({ ...expenseEditForm, isSavings })} /> : null}
             <ToggleLabel label="Automático" checked={expenseEditForm.automatic} onChange={(automatic) => setExpenseEditForm({ ...expenseEditForm, automatic })} />
             <ToggleLabel label="Activo" checked={expenseEditForm.active} onChange={(active) => setExpenseEditForm({ ...expenseEditForm, active })} />
           </Box>

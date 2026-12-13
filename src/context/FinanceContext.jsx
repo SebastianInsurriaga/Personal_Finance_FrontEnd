@@ -15,12 +15,12 @@ function getAutomaticNetWorthDelta(state, date = new Date()) {
   const lastSyncDate = state.settings?.lastNetWorthSyncDate;
 
   if (!lastSyncDate) {
-    return { delta: getMonthlyAutomaticFixedExpenses(state.fixedExpenses, date), syncDate: todayKey };
+    return { delta: getMonthlyAutomaticFixedExpenses(state.fixedExpenses, date, { excludeSavings: true }), syncDate: todayKey };
   }
 
   const latestDate = new Date(lastSyncDate);
-  const previousAmount = getMonthlyAutomaticFixedExpenses(state.fixedExpenses, latestDate);
-  const currentAmount = getMonthlyAutomaticFixedExpenses(state.fixedExpenses, date);
+  const previousAmount = getMonthlyAutomaticFixedExpenses(state.fixedExpenses, latestDate, { excludeSavings: true });
+  const currentAmount = getMonthlyAutomaticFixedExpenses(state.fixedExpenses, date, { excludeSavings: true });
   const delta = currentAmount - previousAmount;
 
   return { delta, syncDate: todayKey };

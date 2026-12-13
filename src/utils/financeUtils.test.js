@@ -18,6 +18,36 @@ test('counts weekly automatic expenses by the weeks that have actually occurred 
   assert.equal(result, 1000);
 });
 
+test('excludes weekly savings from net-worth deductions while keeping them in automatic expense totals', () => {
+  const fixedExpenses = [
+    { id: 'weekly-expense', active: true, automatic: true, type: 'Semanal', amount: 100 },
+    { id: 'weekly-savings', active: true, automatic: true, type: 'Semanal', amount: 200, isSavings: true },
+  ];
+
+  const date = new Date('2026-07-11');
+
+  assert.equal(getMonthlyAutomaticFixedExpenses(fixedExpenses, date), 300);
+  assert.equal(getMonthlyAutomaticFixedExpenses(fixedExpenses, date, { excludeSavings: true }), 100);
+});
+
+test('does not subtract automatic weekly savings from net worth before the first sync', () => {
+  const state = {
+    settings: { weeklyBudget: 5000, monthlySavingsGoal: 8000, currentNetWorth: 10000 },
+    fixedExpenses: [
+      { id: 'weekly-expense', active: true, automatic: true, type: 'Semanal', amount: 100 },
+      { id: 'weekly-savings', active: true, automatic: true, type: 'Semanal', amount: 200, isSavings: true },
+    ],
+    movements: [],
+    goals: [],
+    investments: [],
+  };
+
+  const summary = summarizeFinances(state, new Date('2026-07-11'));
+
+  assert.equal(summary.monthlyExpenses, 300);
+  assert.equal(summary.netWorth, 9900);
+});
+
 test('does not count monthly fixed expenses before their due day', () => {
   const fixedExpenses = [
     { id: 'monthly-later', name: 'Coppel', active: true, automatic: true, type: 'Mensual', amount: 850, dayOfMonth: 15 },
